@@ -22,7 +22,9 @@ export function TabBar() {
 export function TabBarView({ path }: { path: string | null }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur"
+      // Siempre pegada al borde inferior; el padding hace que su fondo cubra la zona del
+      // indicador de inicio. Fondo opaco (sin backdrop-blur, que en iOS emborrona el texto).
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg"
       style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <ul className="mx-auto flex h-16 max-w-lg">

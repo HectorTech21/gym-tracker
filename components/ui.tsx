@@ -33,7 +33,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function PageHeader({ title, right, back }: { title: string; right?: ReactNode; back?: ReactNode }) {
   return (
-    <header className="pt-safe sticky top-0 z-20 bg-bg/90 px-4 pb-3 backdrop-blur">
+    // Fondo opaco y sin backdrop-blur: en iOS (WebKit) el texto dentro de un elemento
+    // sticky con backdrop-filter se ve borroso. El fondo cubre también la zona de la isla.
+    <header className="pt-safe sticky top-0 z-20 bg-bg px-4 pb-3">
       {back}
       <div className="flex items-center justify-between gap-3">
         <h1 className="truncate text-2xl font-bold">{title}</h1>

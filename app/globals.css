@@ -29,6 +29,26 @@ body {
   overscroll-behavior-y: none;
 }
 
+/*
+ * Alto del documento: siempre al menos la pantalla completa.
+ * Se usa dvh (no 100vh ni 100%): en la web app de iOS con barra de estado
+ * translúcida, el 100% / 100vh no incluye la zona de la Dynamic Island cuando la
+ * página no tiene scroll, y la barra inferior fija quedaba "flotando" con una
+ * franja debajo. Con el documento a pantalla completa queda pegada abajo.
+ */
+html {
+  min-height: 100%;
+}
+body {
+  min-height: 100vh; /* navegadores sin dvh */
+  min-height: 100dvh;
+}
+@media (display-mode: standalone) {
+  html {
+    min-height: calc(100% + var(--safe-top));
+  }
+}
+
 body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -60,8 +80,9 @@ input[type="number"]::-webkit-outer-spin-button {
   font-variant-numeric: tabular-nums;
 }
 
+/* Debajo de la Dynamic Island / barra de estado, con un pequeño margen. */
 .pt-safe {
-  padding-top: max(var(--safe-top), 12px);
+  padding-top: calc(var(--safe-top) + 8px);
 }
 
 .pb-tabbar {
