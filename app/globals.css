@@ -80,9 +80,13 @@ input[type="number"]::-webkit-outer-spin-button {
   font-variant-numeric: tabular-nums;
 }
 
-/* Debajo de la Dynamic Island / barra de estado, con un pequeño margen. */
+/*
+ * Debajo de la Dynamic Island / barra de estado. El margen extra (22px) saca el
+ * título de la franja superior que iOS 26 desenfoca en las web apps standalone
+ * con barra de estado translúcida.
+ */
 .pt-safe {
-  padding-top: calc(var(--safe-top) + 8px);
+  padding-top: calc(var(--safe-top) + 22px);
 }
 
 .pb-tabbar {
