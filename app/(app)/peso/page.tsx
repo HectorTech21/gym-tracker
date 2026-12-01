@@ -5,7 +5,7 @@ import { Button, Card, ErrorBox, PageHeader, Spinner, Stepper, inputClass } from
 import { supabase } from "@/lib/supabase/client";
 import { DEFAULT_SETTINGS, fetchSettings } from "@/lib/data";
 import { recentRate, weekStartOf, weeklyStats } from "@/lib/bodyweight/stats";
-import { fmtDay, fmtKg, fmtKg1, fmtSigned, localDateISO } from "@/lib/format";
+import { capFirst, fmtDay, fmtKg, fmtKg1, fmtSigned, localDateISO } from "@/lib/format";
 import { num, type BodyWeight, type UserSettings } from "@/lib/types";
 
 export default function WeightPage() {
@@ -204,8 +204,8 @@ export default function WeightPage() {
               <ul className="divide-y divide-line">
                 {rows.slice(0, 30).map((r) => (
                   <li key={r.id} className="flex items-center justify-between px-4 py-3">
-                    <div className="text-sm capitalize">
-                      {fmtDay(r.measured_on)}
+                    <div className="text-sm">
+                      {capFirst(fmtDay(r.measured_on))}
                       {!r.fasted && <span className="ml-2 text-xs text-muted">(no en ayunas)</span>}
                     </div>
                     <div className="flex items-center gap-3">

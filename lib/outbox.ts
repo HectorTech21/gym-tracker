@@ -188,8 +188,23 @@ async function run(op: OutboxOp): Promise<SupabaseResult> {
           .from(op.table)
           .upsert(op.row, { onConflict: "id", ignoreDuplicates: Boolean(op.ignoreDuplicates) })
           .abortSignal(signal);
-      case "update":
-        return await db.from(op.table).update(op.values).eq("id", op.id).abortSignal(signal);
+      case "update": {
+        if (op.table !== "workout_sessions") {
+          return await db.from(op.table).update(op.values).eq("id", op.id).abortSignal(signal);
+        }
+        // "Terminar entreno": si la sesión aún no existe, el UPDATE afecta 0 filas y
+        // Postgres responde 204 (éxito). Antes se daba por bueno y el ended_at se perdía.
+        // Ahora se trata como dependencia pendiente (23503): queda en rechazados y vuelve
+        // sola a la cola cuando la sesión se sube.
+        const res = await db.from(op.table).update(op.values).eq("id", op.id).select("id").abortSignal(signal);
+        if (!res.error && Array.isArray(res.data) && res.data.length === 0) {
+          return {
+            status: 409,
+            error: { code: "23503", message: `La sesión ${op.id} aún no existe en el servidor; se terminará cuando se suba.` },
+          };
+        }
+        return res;
+      }
       case "delete":
         return await db.from(op.table).delete().eq("id", op.id).abortSignal(signal);
     }

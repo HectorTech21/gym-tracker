@@ -34,11 +34,15 @@ export function SessionSummary({ data }: { data: SessionSummaryData }) {
       <Card className="border-accent/30 bg-accent/10">
         <div className="text-sm text-accent">{capFirst(fmtDay(data.performedOn))}</div>
         <div className="text-3xl font-bold">{data.routineName}</div>
-        <div className="text-muted">Entreno terminado</div>
+        <div className="text-muted">{data.finished === false ? "Sin marcar como terminado" : "Entreno terminado"}</div>
       </Card>
 
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Duración" value={data.durationSec != null ? fmtHoursShort(data.durationSec) : "—"} />
+        <Stat
+          label="Duración"
+          value={data.durationSec != null ? fmtHoursShort(data.durationSec) : "—"}
+          sub={data.durationFromSets ? "1.ª → última serie" : undefined}
+        />
         <Stat label="Series" value={String(data.sets)} />
         <Stat label="Kilos movidos" value={intFmt.format(data.volume)} sub="kg" />
       </div>

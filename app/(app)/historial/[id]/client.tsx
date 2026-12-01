@@ -7,7 +7,7 @@ import { Button, Card, ErrorBox, PageHeader, Spinner } from "@/components/ui";
 import { SetSheet } from "@/components/workout/SetSheet";
 import { supabase } from "@/lib/supabase/client";
 import { flush } from "@/lib/outbox";
-import { fmtHours, fmtKg, fmtLongDay } from "@/lib/format";
+import { capFirst, fmtHours, fmtKg, fmtLongDay } from "@/lib/format";
 import { clearSummary, discardActiveSession, normExercise, normSet, resumeSession, useActiveSession } from "@/lib/data";
 import type { Exercise, WorkoutSession, WorkoutSet } from "@/lib/types";
 
@@ -120,8 +120,8 @@ export default function SessionDetailPage() {
       {!sets && !error && <Spinner />}
       {session && sets && (
         <div className="space-y-4 px-4">
-          <div className="text-sm capitalize text-muted">
-            {fmtLongDay(session.performed_on)}
+          <div className="text-sm text-muted">
+            {capFirst(fmtLongDay(session.performed_on))}
             {duration != null && ` · ${fmtHours(duration)}`}
             {` · ${workCount} series`}
           </div>
@@ -134,7 +134,8 @@ export default function SessionDetailPage() {
             </Link>
           )}
 
-          {!isActive && session.ended_at && (
+          {/* También sin ended_at (p. ej. sesiones recuperadas de la cola), si tiene series. */}
+          {!isActive && (session.ended_at || workCount > 0) && (
             <Link href={`/historial/${id}/resumen`}>
               <Button variant="primary" className="w-full">
                 Ver resumen

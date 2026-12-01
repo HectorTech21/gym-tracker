@@ -31,6 +31,8 @@ const server = {
   offline: false,
   /** Nº de próximas peticiones que responderán 401 (token caducado). */
   unauthorized: 0,
+  /** Sesiones que la consulta dice que existen aunque no estén (carrera entre comprobar y actualizar). */
+  ghosts: new Set<string>(),
 };
 let refreshError: { message: string; name?: string; status?: number } | null = null;
 
@@ -78,20 +80,22 @@ vi.mock("./supabase/client", () => ({
           return { status: 201, error: null };
         }),
       update: (values: Row) => ({
-        eq: (_c: string, id: string) =>
-          respond(() => {
+        eq: (_c: string, id: string) => {
+          const exec = () => {
             server.log.push(`update ${table} ${id}`);
             const s = server.sessions.get(id);
             if (s) Object.assign(s, values); // como Postgres: 0 filas si no existe, sin error
-            return { status: 204, error: null };
-          }),
+            return { status: 200, error: null, data: s ? [{ id }] : [] };
+          };
+          return { ...respond(exec), select: () => respond(exec) };
+        },
       }),
       delete: () => ({ eq: () => respond(() => ({ status: 204, error: null })) }),
       select: () => ({
         in: (_c: string, ids: string[]) =>
           respond(() => {
             server.log.push(`select ${table} ${ids.length}`);
-            return { status: 200, error: null, data: ids.filter((id) => server.sessions.has(id)).map((id) => ({ id })) };
+            return { status: 200, error: null, data: ids.filter((id) => server.sessions.has(id) || server.ghosts.has(id)).map((id) => ({ id })) };
           }),
       }),
     }),
@@ -111,6 +115,7 @@ beforeEach(() => {
   server.log = [];
   server.offline = false;
   server.unauthorized = 0;
+  server.ghosts = new Set();
   refreshError = null;
   vi.useFakeTimers();
 });
@@ -302,6 +307,33 @@ describe("prevención", () => {
     await ob.flush();
     expect(server.sessions.has("s3")).toBe(true);
     expect(ob.getFailed()).toHaveLength(0);
+  });
+});
+
+describe("terminar entreno sin que exista la sesión", () => {
+  it("si la sesión falta, se recupera primero y el ended_at no se pierde", async () => {
+    const ob = await fresh();
+    ob.enqueue({ kind: "update", table: "workout_sessions", id: "s5", values: { ended_at: "2026-12-01T19:00:00.000Z" } });
+    await ob.flush();
+    expect(ob.getPending()).toHaveLength(0);
+    expect(ob.getFailed()).toHaveLength(0);
+    expect(server.sessions.get("s5")).toMatchObject({ ended_at: "2026-12-01T19:00:00.000Z" });
+  });
+
+  it("un UPDATE que afecta 0 filas ya no se da por bueno: queda rechazado y vuelve cuando la sesión se sube", async () => {
+    server.ghosts.add("s6"); // la comprobación dice que existe, pero no está
+    const ob = await fresh();
+    ob.enqueue({ kind: "update", table: "workout_sessions", id: "s6", values: { ended_at: "2026-12-01T19:00:00.000Z" } });
+    await ob.flush();
+    expect(ob.getPending()).toHaveLength(0);
+    expect(ob.getFailed()).toHaveLength(1);
+    expect(ob.getFailed()[0].error).toContain("aún no existe");
+    expect(ob.isMissingSession(ob.getFailed()[0])).toBe(true);
+
+    ob.enqueue({ kind: "upsert", table: "workout_sessions", row: { id: "s6", performed_on: "2026-12-01", started_at: "2026-12-01T18:00:00Z" } });
+    await ob.flush();
+    expect(ob.getFailed()).toHaveLength(0);
+    expect(server.sessions.get("s6")).toMatchObject({ ended_at: "2026-12-01T19:00:00.000Z" });
   });
 });
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Card, ErrorBox, PageHeader, Spinner } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
-import { fmtDay } from "@/lib/format";
+import { capFirst, fmtDay } from "@/lib/format";
 import { useActiveSession } from "@/lib/data";
 import { useOutbox } from "@/lib/outbox";
 import { localSessions } from "@/lib/recovery";
@@ -85,7 +85,7 @@ export default function HistoryPage() {
             <Link key={p.id} href="/ajustes" className="block">
               <Card className="flex items-center justify-between border-drop/40 active:bg-surface-2">
                 <div>
-                  <div className="text-sm capitalize text-muted">{fmtDay(p.performed_on)}</div>
+                  <div className="text-sm text-muted">{capFirst(fmtDay(p.performed_on))}</div>
                   <div className="text-lg font-bold">{p.routine_name}</div>
                   <div className="text-sm text-muted">
                     {p.sets} series en el móvil{p.rejected > 0 ? ` · ${p.rejected} rechazadas` : ""}
@@ -113,7 +113,7 @@ export default function HistoryPage() {
               <Link key={r.id} href={`/historial/${r.id}`} className="block">
                 <Card className="flex items-center justify-between active:bg-surface-2">
                   <div>
-                    <div className="text-sm capitalize text-muted">{fmtDay(r.performed_on)}</div>
+                    <div className="text-sm text-muted">{capFirst(fmtDay(r.performed_on))}</div>
                     <div className="text-lg font-bold">{r.routine_name ?? "Entreno"}</div>
                     <div className="text-sm text-muted">
                       {exercises} ejercicios · {effective} series

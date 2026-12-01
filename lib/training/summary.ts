@@ -25,6 +25,10 @@ export interface SessionSummaryData {
   routineName: string;
   performedOn: string;
   durationSec: number | null;
+  /** La duración sale de la primera a la última serie (sesión sin ended_at). Opcional: resúmenes antiguos no lo tienen. */
+  durationFromSets?: boolean;
+  /** La sesión tiene ended_at. Opcional por los resúmenes guardados antes. */
+  finished?: boolean;
   sets: number;
   volume: number;
   records: SummaryRecord[];
@@ -34,7 +38,7 @@ export interface SessionSummaryData {
 
 export interface SummaryInput {
   session: { id: string; routine_name: string | null; performed_on: string; started_at: string; ended_at: string | null };
-  sets: (VolumeSet & { exercise_id: string; set_index: number })[];
+  sets: (VolumeSet & { exercise_id: string; set_index: number; created_at?: string })[];
   exerciseNames: Record<string, string>;
   /** Mejores marcas ANTES de esta sesión. */
   bests: Record<string, Best>;
@@ -46,11 +50,24 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function buildSummary(input: SummaryInput): SessionSummaryData {
   const { session, sets, exerciseNames, bests, previous } = input;
   const totals = sessionTotals(sets);
-  const start = Date.parse(session.started_at);
-  const end = session.ended_at ? Date.parse(session.ended_at) : NaN;
-  const raw = (end - start) / 1000;
-  // Duración solo si es creíble (entrenos olvidados y cerrados días después: no).
-  const durationSec = Number.isFinite(raw) && raw > 0 && raw < 5 * 3600 ? Math.round(raw) : null;
+  const MAX = 5 * 3600; // más de 5 h: entreno olvidado y cerrado tarde → no es real
+  let durationSec: number | null = null;
+  let durationFromSets = false;
+  if (session.ended_at) {
+    const raw = (Date.parse(session.ended_at) - Date.parse(session.started_at)) / 1000;
+    if (Number.isFinite(raw) && raw > 0 && raw < MAX) durationSec = Math.round(raw);
+  } else {
+    // Sin ended_at: de la primera a la última serie. Por debajo de 5 min no es creíble
+    // (p. ej. series recuperadas de la cola, que llevan la hora en que se subieron).
+    const times = sets.map((s) => Date.parse(String(s.created_at ?? ""))).filter((t) => !Number.isNaN(t));
+    if (times.length >= 2) {
+      const raw = (Math.max(...times) - Math.min(...times)) / 1000;
+      if (raw >= 5 * 60 && raw < MAX) {
+        durationSec = Math.round(raw);
+        durationFromSets = true;
+      }
+    }
+  }
 
   const records = sessionRecords(sets, bests).map((r) => ({
     exercise: exerciseNames[r.exercise_id] ?? "Ejercicio",
@@ -67,6 +84,8 @@ export function buildSummary(input: SummaryInput): SessionSummaryData {
     routineName: session.routine_name ?? "Entreno",
     performedOn: session.performed_on,
     durationSec,
+    durationFromSets,
+    finished: Boolean(session.ended_at),
     sets: totals.sets,
     volume: totals.volume,
     records,

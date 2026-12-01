@@ -151,6 +151,31 @@ describe("resumen", () => {
   });
 });
 
+describe("resumen de una sesión sin ended_at", () => {
+  const base = { id: "s", routine_name: "Día B", performed_on: "2026-12-01", started_at: "2026-12-01T17:00:00Z", ended_at: null };
+  const set = (min: number) => ({
+    set_type: "effective" as const,
+    weight: 20,
+    reps: 10,
+    is_per_side: false,
+    exercise_id: "e",
+    set_index: min,
+    created_at: new Date(Date.parse("2026-12-01T17:00:00Z") + min * 60_000).toISOString(),
+  });
+
+  it("la duración va de la primera a la última serie", () => {
+    const s = buildSummary({ session: base, sets: [set(2), set(30), set(58)], exerciseNames: {}, bests: {}, previous: null });
+    expect(s.durationSec).toBe(56 * 60);
+    expect(s.durationFromSets).toBe(true);
+    expect(s.finished).toBe(false);
+  });
+
+  it("series subidas de golpe (recuperadas): sin duración en vez de una falsa", () => {
+    const s = buildSummary({ session: base, sets: [set(0), set(0), set(1)], exerciseNames: {}, bests: {}, previous: null });
+    expect(s.durationSec).toBeNull();
+  });
+});
+
 describe("frase del día y saludo", () => {
   it("hay al menos 60 frases, todas distintas y cortas", () => {
     expect(QUOTES.length).toBeGreaterThanOrEqual(60);
