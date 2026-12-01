@@ -91,5 +91,34 @@ Todas se cambian fácilmente. Si alguna no te encaja, dímelo.
   - Valida que el fin sea posterior al inicio y que no pase de 5 h.
   - Guarda `started_at` y `ended_at`, así que la sesión pasa a contar para récords y comparaciones.
   - El resumen guardado se recalcula.
-- **Calendario/racha:** esa función todavía no existe en la app. Cuando se haga, se basará en sesiones terminadas, así que estas también contarán.
+- **Calendario/racha:** se añadió en la tanda 2 (ver abajo). Las sesiones marcadas como terminadas cuentan.
+
+## Tanda 2: calendario y racha (migración 0005)
+- **Qué cuenta como entreno:**
+  - Sesiones con `ended_at`.
+  - Sesiones con al menos una serie (efectiva o dropset), aunque no estén terminadas.
+  - Sesiones con series que solo están en la cola del móvil (pendientes o rechazadas), para que un entreno sin cobertura cuente igual.
+  - Una sesión vacía sin terminar no cuenta.
+  - Los datos salen de la función SQL `training_sessions()`, con una copia offline en la clave nueva `gt.calendar.v1`. Las claves existentes no cambian.
+- **Calendario:**
+  - 53 semanas, de lunes a domingo, con scroll horizontal. En un Pro Max se ven unas 24 semanas, y se abre en la semana actual.
+  - Los días futuros no se pintan y hoy lleva un borde.
+- **Niveles de verde** por series del día (suma de las sesiones de ese día):
+  - 1–8 series.
+  - 9–15 series.
+  - 16–21 series.
+  - 22 o más.
+  - Una sesión terminada sin series se pinta en el nivel más claro.
+- **Tocar un día:**
+  - Abre su sesión; si hubo dos, la de más series.
+  - Si la sesión solo está en el móvil, lleva a Ajustes → Sincronización, porque su detalle aún no existe en el servidor.
+  - Un día vacío no hace nada.
+- **Racha por semanas:**
+  - Objetivo = suma de días asignados en las rutinas activas (ahora 4), calculado a partir de ellas.
+  - Una semana cuenta si tiene al menos ese número de entrenos (sesiones, no días: dos el mismo día cuentan dos).
+  - La semana actual suma en cuanto cumple y no rompe la racha mientras no termine.
+  - La mejor racha se calcula sobre todo el historial.
+  - Sin días asignados en ninguna rutina, no hay racha y se avisa.
+- **Este mes:** número de entrenos del mes natural en curso.
+- **Inicio:** "🔥 N semanas seguidas · esta semana X/4", o "Racha: 0 semanas · esta semana X/4".
 

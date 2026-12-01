@@ -8,6 +8,8 @@ import { capFirst, fmtDay } from "@/lib/format";
 import { useActiveSession } from "@/lib/data";
 import { useOutbox } from "@/lib/outbox";
 import { localSessions } from "@/lib/recovery";
+import { TrainingCalendar } from "@/components/TrainingCalendar";
+import { useTraining } from "@/lib/useTraining";
 
 interface Row {
   id: string;
@@ -26,6 +28,7 @@ export default function HistoryPage() {
   const [hasMore, setHasMore] = useState(false);
   const activeId = useActiveSession()?.id ?? null;
   const outbox = useOutbox();
+  const training = useTraining();
   // Ids de la cola que SÍ existen en el servidor aunque no salgan en la página cargada.
   const [onServer, setOnServer] = useState<Set<string>>(new Set());
 
@@ -78,6 +81,7 @@ export default function HistoryPage() {
   return (
     <>
       <PageHeader title="Historial" />
+      <section className="mb-4 px-4">{training ? <TrainingCalendar data={training} /> : <div className="h-56 animate-pulse rounded-3xl bg-surface" />}</section>
       {pendingSessions.length > 0 && (
         <section className="mb-4 space-y-3 px-4">
           <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-drop">Pendientes de subir</h2>

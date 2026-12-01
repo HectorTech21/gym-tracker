@@ -11,6 +11,7 @@ import { localDateISO } from "./format";
 import { mergeBests, type Best } from "./training/records";
 import { buildSummary, type PreviousTotals, type SessionSummaryData } from "./training/summary";
 import { sessionTotals } from "./training/volume";
+import type { TrainingSession } from "./training/calendar";
 import {
   num,
   type Exercise,
@@ -520,4 +521,26 @@ async function fetchRecordContextFromServer(session: WorkoutSession, exerciseIds
       ? { session_id: String(row.session_id), performed_on: String(row.performed_on), sets: num(row.sets), volume: num(row.volume) }
       : null,
   };
+}
+
+// ---------------------------------------------------------------- calendario y racha
+// Clave NUEVA: gt.calendar.v1 = TrainingSession[] del servidor (copia para verlo sin red).
+const CALENDAR_KEY = "gt.calendar.v1";
+
+/** Sesiones que cuentan como entreno, del servidor (con copia offline). Nunca lanza. */
+export async function fetchTrainingSessions(): Promise<{ sessions: TrainingSession[]; fromCache: boolean }> {
+  try {
+    const { data, error } = await supabase().rpc("training_sessions");
+    if (error) throw new Error(error.message);
+    const sessions = ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+      session_id: String(r.session_id),
+      performed_on: String(r.performed_on),
+      finished: Boolean(r.finished),
+      sets: num(r.sets),
+    }));
+    writeCache(CALENDAR_KEY, sessions);
+    return { sessions, fromCache: false };
+  } catch {
+    return { sessions: readCache<TrainingSession[]>(CALENDAR_KEY) ?? [], fromCache: true };
+  }
 }

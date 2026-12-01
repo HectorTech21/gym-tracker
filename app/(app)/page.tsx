@@ -8,6 +8,8 @@ import { SyncStatus } from "@/components/SyncStatus";
 import { cachedDisplayName, fetchRoutines, fetchSettings, finishSession, startSession, useActiveSession } from "@/lib/data";
 import { greeting } from "@/lib/greeting";
 import { quoteOfDay } from "@/lib/quotes";
+import { useTraining } from "@/lib/useTraining";
+import { weeksLabel } from "@/lib/training/calendar";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT, fmtDay, isoWeekday, localDateISO } from "@/lib/format";
 import type { Routine } from "@/lib/types";
 
@@ -20,6 +22,8 @@ export default function HomePage() {
   const [todayISO, setTodayISO] = useState<string | null>(null);
   // Saludo y frase: dependen de la hora del móvil, así que se calculan al montar.
   const [hello, setHello] = useState<{ text: string; quote: string } | null>(null);
+  const training = useTraining();
+  const streak = training?.stats;
 
   const load = () =>
     fetchRoutines()
@@ -70,6 +74,21 @@ export default function HomePage() {
             {hello.quote}
             <span className="ml-0.5 text-accent">”</span>
           </p>
+        )}
+        {streak && streak.target > 0 && (
+          <Link href="/historial" className="block px-1 text-sm text-muted">
+            {streak.current > 0 ? (
+              <>
+                🔥{" "}
+                <span className="font-semibold text-ink">
+                  {weeksLabel(streak.current)} {streak.current === 1 ? "seguida" : "seguidas"}
+                </span>
+              </>
+            ) : (
+              <>Racha: 0 semanas</>
+            )}
+            <span> · esta semana {streak.thisWeek}/{streak.target}</span>
+          </Link>
         )}
         {active && stale && (
           <Card className="border-drop/40 bg-drop/10">
