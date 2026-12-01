@@ -8,18 +8,24 @@ import { SyncStatus } from "@/components/SyncStatus";
 import { useRestTimer } from "@/components/RestTimer";
 import { ExerciseCard, type SlotRow } from "@/components/workout/ExerciseCard";
 import { SetSheet, type SetDraft } from "@/components/workout/SetSheet";
+import { RecordToast, type RecordToastData } from "@/components/RecordToast";
 import {
   deleteSet,
+  fetchRecordContext,
   fetchSessionSets,
   fetchWorkoutBundle,
   finishSession,
   getActiveSession as getActiveSessionSnapshot,
   saveSet,
+  saveSummary,
   useActiveSession,
+  type RecordContext,
   type WorkoutBundle,
   type WorkoutItem,
 } from "@/lib/data";
 import { buildPlan, splitByType } from "@/lib/training/plan";
+import { checkRecord } from "@/lib/training/records";
+import { buildSummary } from "@/lib/training/summary";
 import type { WorkoutSession, WorkoutSet } from "@/lib/types";
 
 interface SheetState {
@@ -38,6 +44,8 @@ export default function WorkoutPage() {
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [recordCtx, setRecordCtx] = useState<RecordContext>({ bests: {}, previous: null });
+  const [toast, setToast] = useState<RecordToastData | null>(null);
 
   const load = useCallback(async (s: WorkoutSession) => {
     try {
@@ -46,6 +54,8 @@ export default function WorkoutPage() {
       setBundle(bundle);
       setOffline(offline);
       setSets(sets);
+      // Récords y comparación: no bloquea la pantalla; sin datos, simplemente no hay avisos.
+      void fetchRecordContext(s, [...new Set(bundle.items.map((i) => i.exercise_id))]).then(setRecordCtx);
     } catch (e) {
       setError(`No se pudo cargar el entreno (${(e as Error).message}). Comprueba la conexión.`);
     }
@@ -110,9 +120,10 @@ export default function WorkoutPage() {
     return null;
   }, [cards]);
 
-  // Contador: solo series efectivas y dropsets (de los ejercicios de la rutina).
+  // Progreso: series efectivas y dropsets. Las series extra suman al hecho Y al total.
   const workDone = cards.reduce((n, c) => n + c.today.length, 0);
-  const plannedWork = cards.reduce((n, c) => n + c.rows.filter((r) => r.slot).length, 0);
+  const plannedWork = cards.reduce((n, c) => n + c.rows.length, 0);
+  const progressPct = plannedWork > 0 ? Math.min(100, (workDone / plannedWork) * 100) : 0;
 
   function restFor(item: WorkoutItem) {
     const s = bundle!.settings;
@@ -142,7 +153,11 @@ export default function WorkoutPage() {
         };
     saveSet(set);
     setSets((prev) => (existing ? prev.map((s) => (s.id === set.id ? set : s)) : [...prev, set]));
-    if (!existing) timer.start(restFor(item), item.exercise.name);
+    if (!existing) {
+      timer.start(restFor(item), item.exercise.name);
+      const hit = checkRecord(set, recordCtx.bests[item.exercise_id], today);
+      if (hit) setToast({ key: set.id, exercise: item.exercise.name, hit, perSide: set.is_per_side });
+    }
   }
 
   function quickLog(item: WorkoutItem, row: SlotRow) {
@@ -199,9 +214,18 @@ export default function WorkoutPage() {
         ? `Quedan ${pending} series sin apuntar. ¿Terminar el entreno igualmente?`
         : "¿Terminar el entreno?";
     if (!confirm(msg)) return;
+    // El resumen se calcula aquí, en el móvil (funciona sin red), con las marcas ANTERIORES a hoy.
+    const summary = buildSummary({
+      session: { ...session, ended_at: new Date().toISOString() },
+      sets,
+      exerciseNames: Object.fromEntries((bundle?.items ?? []).map((i) => [i.exercise_id, i.exercise.name])),
+      bests: recordCtx.bests,
+      previous: recordCtx.previous,
+    });
+    saveSummary(summary);
     finishSession(session, sets);
     timer.stop();
-    router.replace(`/historial/${session.id}`);
+    router.replace(`/historial/${session.id}/resumen`);
   }
 
   if (session === undefined) return <Spinner />;
@@ -223,17 +247,24 @@ export default function WorkoutPage() {
 
   return (
     <>
-      <PageHeader
-        title={session.routine_name ?? "Entreno"}
-        right={
-          <div className="flex items-center gap-2">
-            <SyncStatus />
-            <span className="tabular text-sm text-muted">
-              {workDone}/{plannedWork}
-            </span>
+      <PageHeader title={session.routine_name ?? "Entreno"} right={<SyncStatus />}>
+        {bundle && plannedWork > 0 && (
+          <div className="mt-2" role="progressbar" aria-valuemin={0} aria-valuemax={plannedWork} aria-valuenow={workDone}>
+            <div className="mb-1 flex items-baseline justify-between text-sm">
+              <span className="text-muted">Series</span>
+              <span className="tabular font-bold">
+                {workDone}/{plannedWork}
+              </span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-surface-2">
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
-        }
-      />
+        )}
+      </PageHeader>
       {offline && (
         <div className="mx-4 mb-3 rounded-2xl bg-drop/10 px-4 py-2 text-sm text-drop">
           Sin conexión: usando datos guardados. Las series se sincronizarán solas.
@@ -287,6 +318,7 @@ export default function WorkoutPage() {
           }
         />
       )}
+      <RecordToast data={toast} onDone={() => setToast(null)} />
     </>
   );
 }

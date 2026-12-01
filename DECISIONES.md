@@ -43,3 +43,40 @@ Todas se cambian fácilmente. Si alguna no te encaja, dímelo.
 - **Tipos de la base de datos** escritos a mano en `lib/types.ts`. Si más adelante instalas la CLI de Supabase, se pueden generar.
 - **Lint:** la regla `react-hooks/set-state-in-effect` está desactivada porque marcaba como error la carga normal de datos al abrir cada pantalla.
 - **Seguridad:** RLS en todas las tablas, claves foráneas compuestas `(id, user_id)` para que no se puedan mezclar datos entre usuarios y sin permisos para `anon`.
+
+## Tanda 1: progreso, saludo, récords y resumen (migración 0003)
+- **Barra de progreso:** muestra "hechas/planificadas", contando series efectivas y dropsets. Las series extra suben a la vez lo hecho y el total.
+- **Saludo:**
+  - Horario: 6:00–13:59 "Buenos días", 14:00–20:59 "Buenas tardes", el resto "Buenas noches".
+  - El nombre se escribe en Ajustes (`user_settings.display_name`) y se guarda en el móvil para verlo sin red. No está en el código ni en el SQL.
+  - Sin nombre, sale solo el saludo.
+- **Frase del día:**
+  - 64 frases propias en `lib/quotes.ts`.
+  - Se elige por la fecha local (días desde 1970 mod 64): la misma todo el día, cambia a medianoche y no se repite hasta pasar por todas.
+- **Récords:**
+  - Solo series efectivas con ≥1 rep; los dropsets no cuentan.
+  - Solo si el ejercicio tiene al menos una sesión anterior terminada. La primera vez nunca hay récord, y las sesiones sin terminar no cuentan.
+  - Récord de peso: más peso que nunca, con cualquier número de reps.
+  - Récord de 1RM: Epley `peso × (1 + reps/30)` mayor que el mejor de siempre, solo con series de **12 reps o menos**. Si no hay ningún 1RM previo con el que comparar, no hay récord de 1RM.
+  - Igualar no es récord.
+  - "De siempre" incluye las series anteriores del mismo entreno, así que en una pirámide ascendente pueden saltar varios récords seguidos.
+  - El peso se compara tal cual se apunta (por lado o total, según el ejercicio).
+- **Aviso de récord:**
+  - 🔥 + confeti CSS de 1,5 s.
+  - No bloquea la pantalla (`pointer-events: none`), no suena y se va solo a los 2,8 s.
+  - Sin confeti si el móvil tiene "Reducir movimiento".
+  - Solo al guardar una serie nueva, no al editarla.
+- **Récords sin red:**
+  - Las marcas históricas se guardan en el móvil en claves nuevas: `gt.bests.v1` y `gt.prevtotals.v1.<rutina>`.
+  - No se ha cambiado el formato de ninguna clave existente ni de la cola.
+  - Al terminar un entreno se actualizan en el móvil, así que el siguiente también acierta sin red.
+  - Con red, se combina lo del servidor con lo local (máximo), por si hay entrenos terminados que aún no se han subido.
+- **Kilos movidos:** peso × reps de efectivas y dropsets, ×2 en las series "por lado". Los calentamientos antiguos no cuentan.
+- **Resumen:**
+  - Se calcula en el móvil al pulsar "Terminar" (funciona sin red) y se guarda en `gt.summary.v1.<sesión>`.
+  - Desde Historial → sesión → "Ver resumen" se usa esa copia o, si no existe, se calcula con los datos del servidor con la misma lógica.
+  - Si editas o borras series de esa sesión, o la reabres, el resumen guardado se invalida y se recalcula.
+  - La duración no se muestra si pasa de 5 h (entreno olvidado).
+  - Se compara con la sesión **terminada** anterior de la misma rutina.
+- **Si el SQL 0003 aún no está en Supabase:** el entreno funciona igual, pero sin récords ni comparación hasta ejecutarlo. Guardar Ajustes fallaría porque falta la columna del nombre.
+

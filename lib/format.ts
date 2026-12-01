@@ -56,6 +56,17 @@ export function fmtHours(totalSeconds: number): string {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
 }
 
+/** 4320 → "1 h 12 m"; 2700 → "45 min" (cabe en una tarjeta estrecha). */
+export function fmtHoursShort(totalSeconds: number): string {
+  const m = Math.round(totalSeconds / 60);
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m` : `${m} min`;
+}
+
+/** Primera letra en mayúscula: "mar, 1 dic" → "Mar, 1 dic". */
+export function capFirst(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 export function uuid(): string {
   return crypto.randomUUID();
 }

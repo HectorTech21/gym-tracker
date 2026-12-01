@@ -31,7 +31,18 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <div className={`rounded-3xl border border-line bg-surface p-4 ${className}`}>{children}</div>;
 }
 
-export function PageHeader({ title, right, back }: { title: string; right?: ReactNode; back?: ReactNode }) {
+export function PageHeader({
+  title,
+  right,
+  back,
+  children,
+}: {
+  title: string;
+  right?: ReactNode;
+  back?: ReactNode;
+  /** Contenido extra fijo bajo el título (p. ej. la barra de progreso del entreno). */
+  children?: ReactNode;
+}) {
   return (
     // Fondo opaco y sin backdrop-blur: en iOS (WebKit) el texto dentro de un elemento
     // sticky con backdrop-filter se ve borroso. El fondo cubre también la zona de la isla.
@@ -41,6 +52,7 @@ export function PageHeader({ title, right, back }: { title: string; right?: Reac
         <h1 className="truncate text-2xl font-bold">{title}</h1>
         {right}
       </div>
+      {children}
     </header>
   );
 }

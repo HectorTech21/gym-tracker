@@ -21,6 +21,8 @@ export interface UserSettings {
   bw_target_max: number;
   bw_rate_min: number;
   bw_rate_max: number;
+  /** Nombre para el saludo de Inicio (migración 0003). */
+  display_name: string | null;
 }
 
 export interface Exercise {

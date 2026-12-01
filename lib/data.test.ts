@@ -103,3 +103,25 @@ describe("copias offline antiguas", () => {
     expect(bundle.items[0].exercise.rep_ranges.length).toBeGreaterThan(0);
   });
 });
+
+describe("récords sin conexión", () => {
+  it("al terminar se guardan marcas y totales en claves NUEVAS y el siguiente entreno las usa sin red", async () => {
+    store.set("gt.routine.rA", JSON.stringify(cachedBundle));
+    const routineBefore = Object.keys(JSON.parse(store.get("gt.routine.rA")!)).sort();
+    const data = await import("./data");
+    const s1 = data.startSession(routine);
+    data.finishSession(s1, [
+      { id: "x", session_id: s1.id, exercise_id: "e1", set_index: 0, set_type: "effective", weight: 62.5, reps: 6, rir: null, is_per_side: true },
+      { id: "y", session_id: s1.id, exercise_id: "e1", set_index: 1, set_type: "dropset", weight: 90, reps: 3, rir: null, is_per_side: true },
+    ]);
+    expect(JSON.parse(store.get("gt.bests.v1")!)).toEqual({ e1: { max_weight: 62.5, max_e1rm: 75, finished_sessions: 1 } });
+    expect(JSON.parse(store.get("gt.prevtotals.v1.rA")!)).toMatchObject({ session_id: s1.id, sets: 2, volume: 62.5 * 6 * 2 + 90 * 3 * 2 });
+    // Las copias que ya existían mantienen exactamente los mismos campos.
+    expect(Object.keys(JSON.parse(store.get("gt.routine.rA")!)).sort()).toEqual(routineBefore);
+
+    const s2 = data.startSession(routine);
+    const ctx = await data.fetchRecordContext(s2, ["e1"]); // sin red (mock)
+    expect(ctx.bests.e1.max_weight).toBe(62.5);
+    expect(ctx.previous?.session_id).toBe(s1.id);
+  });
+});

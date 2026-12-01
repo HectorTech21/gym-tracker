@@ -119,3 +119,52 @@ input[type="number"]::-webkit-outer-spin-button {
 .animate-sheet {
   animation: sheet-in 0.18s ease-out;
 }
+
+/* ---------- Aviso de récord ---------- */
+@keyframes record-pop {
+  0% {
+    transform: translateY(-12px) scale(0.9);
+    opacity: 0;
+  }
+  12% {
+    transform: translateY(0) scale(1.04);
+    opacity: 1;
+  }
+  20% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.animate-record {
+  animation: record-pop 2.8s ease-out forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translate(0, -20px) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), 55vh) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+.confetti span {
+  position: absolute;
+  top: calc(var(--safe-top) + 40px);
+  border-radius: 2px;
+  animation: confetti-fall 1.5s cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .animate-record {
+    animation: none;
+  }
+}

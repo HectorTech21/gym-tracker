@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Card, Field, PageHeader, Spinner, Stepper, inputClass } from "@/components/ui";
 import { supabase } from "@/lib/supabase/client";
-import { DEFAULT_SETTINGS, fetchSettings } from "@/lib/data";
+import { DEFAULT_SETTINGS, fetchSettings, rememberDisplayName } from "@/lib/data";
 import { SyncCard } from "@/components/SyncCard";
 import { useOutbox } from "@/lib/outbox";
 import { fmtDuration, parseDecimal } from "@/lib/format";
@@ -34,6 +34,7 @@ export default function SettingsPage() {
       .from("user_settings")
       .upsert({ ...s, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
     if (error) return alert(`No se pudo guardar: ${error.message}`);
+    rememberDisplayName(s.display_name);
     setSaved(true);
   }
 
@@ -70,7 +71,18 @@ export default function SettingsPage() {
           <Spinner />
         ) : (
           <Card className="space-y-4">
-            <h2 className="font-bold">Descansos por defecto</h2>
+            <Field label="Tu nombre (para el saludo de Inicio)">
+              <input
+                className={inputClass}
+                autoComplete="given-name"
+                maxLength={40}
+                defaultValue={s.display_name ?? ""}
+                placeholder="Opcional"
+                onBlur={(e) => patch({ display_name: e.target.value.trim() || null })}
+              />
+            </Field>
+
+            <h2 className="pt-2 font-bold">Descansos por defecto</h2>
             <Stepper
               label="Básicos"
               value={s.rest_compound_s}

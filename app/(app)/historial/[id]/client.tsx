@@ -8,7 +8,7 @@ import { SetSheet } from "@/components/workout/SetSheet";
 import { supabase } from "@/lib/supabase/client";
 import { flush } from "@/lib/outbox";
 import { fmtHours, fmtKg, fmtLongDay } from "@/lib/format";
-import { discardActiveSession, normExercise, normSet, resumeSession, useActiveSession } from "@/lib/data";
+import { clearSummary, discardActiveSession, normExercise, normSet, resumeSession, useActiveSession } from "@/lib/data";
 import type { Exercise, WorkoutSession, WorkoutSet } from "@/lib/types";
 
 type SetWithExercise = WorkoutSet & { exercise: Exercise };
@@ -79,6 +79,7 @@ export default function SessionDetailPage() {
       .eq("id", editing.id);
     if (error) return alert(`No se pudo guardar: ${error.message}`);
     setSets((prev) => prev!.map((s) => (s.id === editing.id ? { ...s, ...draft } : s)));
+    clearSummary(id);
     setEditing(null);
   }
 
@@ -87,6 +88,7 @@ export default function SessionDetailPage() {
     const { error } = await supabase().from("workout_sets").delete().eq("id", editing.id);
     if (error) return alert(`No se pudo borrar: ${error.message}`);
     setSets((prev) => prev!.filter((s) => s.id !== editing.id));
+    clearSummary(id);
     setEditing(null);
   }
 
@@ -100,6 +102,7 @@ export default function SessionDetailPage() {
 
   function reopen() {
     if (!session) return;
+    clearSummary(id);
     resumeSession({ ...session, ended_at: null });
     router.push("/entreno");
   }
@@ -127,6 +130,14 @@ export default function SessionDetailPage() {
             <Link href="/entreno">
               <Button variant="primary" className="w-full">
                 Continuar entreno
+              </Button>
+            </Link>
+          )}
+
+          {!isActive && session.ended_at && (
+            <Link href={`/historial/${id}/resumen`}>
+              <Button variant="primary" className="w-full">
+                Ver resumen
               </Button>
             </Link>
           )}

@@ -8,6 +8,9 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "./supabase/client";
 import { enqueue, getPending, overlay } from "./outbox";
 import { localDateISO } from "./format";
+import { mergeBests, type Best } from "./training/records";
+import { buildSummary, type PreviousTotals, type SessionSummaryData } from "./training/summary";
+import { sessionTotals } from "./training/volume";
 import {
   num,
   type Exercise,
@@ -101,11 +104,23 @@ export const DEFAULT_SETTINGS: Omit<UserSettings, "user_id"> = {
   bw_target_max: 85,
   bw_rate_min: 0.25,
   bw_rate_max: 0.5,
+  display_name: null,
 };
 
 export async function fetchSettings(): Promise<Omit<UserSettings, "user_id">> {
   const data = check(await supabase().from("user_settings").select("*").maybeSingle());
-  return normSettings(data) ?? DEFAULT_SETTINGS;
+  const s = normSettings(data) ?? DEFAULT_SETTINGS;
+  writeCache(NAME_KEY, s.display_name ?? null);
+  return s;
+}
+
+// Nombre para el saludo, también disponible sin red (clave nueva).
+const NAME_KEY = "gt.displayName.v1";
+export function cachedDisplayName(): string | null {
+  return readCache<string | null>(NAME_KEY);
+}
+export function rememberDisplayName(name: string | null) {
+  writeCache(NAME_KEY, name);
 }
 
 // ---------------------------------------------------------------- rutinas
@@ -195,7 +210,10 @@ export function resumeSession(session: WorkoutSession) {
  */
 export function finishSession(session: WorkoutSession, sets: WorkoutSet[] = []) {
   enqueue({ kind: "update", table: "workout_sessions", id: session.id, values: { ended_at: new Date().toISOString() } });
-  if (sets.length > 0) rememberAsLast(session, sets);
+  if (sets.length > 0) {
+    rememberAsLast(session, sets);
+    rememberRecordContext(session, sets);
+  }
   removeCache(ACTIVE_KEY);
   removeCache(`gt.workout.${session.id}`);
   notifyActive();
@@ -349,4 +367,157 @@ export function saveSet(set: WorkoutSet) {
 
 export function deleteSet(id: string) {
   enqueue({ kind: "delete", table: "workout_sets", id });
+}
+
+// ---------------------------------------------------------------- récords y resumen
+// Claves NUEVAS (no se modifica el formato de ninguna clave existente):
+// - gt.bests.v1: { [exercise_id]: Best }  mejores marcas de sesiones terminadas
+// - gt.prevtotals.v1.<routine_id>: PreviousTotals  última sesión terminada de esa rutina
+// - gt.summary.v1.<session_id>: SessionSummaryData  resumen guardado al terminar
+const BESTS_KEY = "gt.bests.v1";
+const prevKey = (routineId: string) => `gt.prevtotals.v1.${routineId}`;
+const summaryKey = (sessionId: string) => `gt.summary.v1.${sessionId}`;
+
+export interface RecordContext {
+  /** Mejores marcas ANTES de la sesión actual. */
+  bests: Record<string, Best>;
+  /** Totales de la sesión terminada anterior de la misma rutina. */
+  previous: PreviousTotals | null;
+}
+
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : num(v));
+
+function maxBest(a: Best | undefined, b: Best | undefined): Best | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  const m = (x: number | null, y: number | null) => (x === null ? y : y === null ? x : Math.max(x, y));
+  return {
+    max_weight: m(a.max_weight, b.max_weight),
+    max_e1rm: m(a.max_e1rm, b.max_e1rm),
+    finished_sessions: Math.max(a.finished_sessions, b.finished_sessions),
+  };
+}
+
+/**
+ * Datos para récords y comparación. Del servidor si hay red (y se guardan en el
+ * móvil); si no, de la copia local. Nunca lanza: sin datos, no hay récords.
+ */
+export async function fetchRecordContext(session: WorkoutSession, exerciseIds: string[]): Promise<RecordContext> {
+  const cachedBests = readCache<Record<string, Best>>(BESTS_KEY) ?? {};
+  const cachedPrevRaw = session.routine_id ? readCache<PreviousTotals>(prevKey(session.routine_id)) : null;
+  const cachedPrev = cachedPrevRaw && cachedPrevRaw.session_id !== session.id ? cachedPrevRaw : null;
+  try {
+    const db = supabase();
+    const [b, p] = await Promise.all([
+      db.rpc("exercise_bests", { p_exercise_ids: exerciseIds, p_session_id: session.id }),
+      session.routine_id
+        ? db.rpc("previous_session_totals", { p_routine_id: session.routine_id, p_session_id: session.id })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (b.error) throw new Error(b.error.message);
+    const bests = { ...cachedBests };
+    for (const row of (b.data ?? []) as Record<string, unknown>[]) {
+      const id = String(row.exercise_id);
+      const server: Best = {
+        max_weight: numOrNull(row.max_weight),
+        max_e1rm: numOrNull(row.max_e1rm),
+        finished_sessions: num(row.finished_sessions),
+      };
+      // Máximo con lo local: puede haber sesiones terminadas sin red que aún no se han subido.
+      bests[id] = maxBest(server, cachedBests[id])!;
+    }
+    writeCache(BESTS_KEY, bests);
+
+    let previous = cachedPrev;
+    if (!p.error) {
+      const row = ((p.data ?? []) as Record<string, unknown>[])[0];
+      const server: PreviousTotals | null = row
+        ? { session_id: String(row.session_id), performed_on: String(row.performed_on), sets: num(row.sets), volume: num(row.volume) }
+        : null;
+      // Se queda la más reciente (la local puede ser de un entreno sin subir).
+      previous = !server ? cachedPrev : !cachedPrev || server.performed_on >= cachedPrev.performed_on ? server : cachedPrev;
+      if (previous && session.routine_id) writeCache(prevKey(session.routine_id), previous);
+    }
+    return { bests, previous };
+  } catch {
+    return { bests: cachedBests, previous: cachedPrev };
+  }
+}
+
+/** Al terminar: incorpora la sesión a las marcas locales y la deja como "anterior" de su rutina. */
+function rememberRecordContext(session: WorkoutSession, sets: WorkoutSet[]) {
+  writeCache(BESTS_KEY, mergeBests(readCache<Record<string, Best>>(BESTS_KEY) ?? {}, sets));
+  if (session.routine_id) {
+    writeCache(prevKey(session.routine_id), {
+      session_id: session.id,
+      performed_on: session.performed_on,
+      ...sessionTotals(sets),
+    } satisfies PreviousTotals);
+  }
+}
+
+export function saveSummary(summary: SessionSummaryData) {
+  writeCache(summaryKey(summary.sessionId), summary);
+}
+
+export function readSummary(sessionId: string): SessionSummaryData | null {
+  return readCache<SessionSummaryData>(summaryKey(sessionId));
+}
+
+/** Invalida el resumen guardado de UNA sesión (se recalcula al verlo). Solo esa clave. */
+export function clearSummary(sessionId: string) {
+  removeCache(summaryKey(sessionId));
+}
+
+/** Resumen calculado con los datos del servidor (para sesiones sin resumen guardado en el móvil). */
+export async function fetchSessionSummary(sessionId: string): Promise<SessionSummaryData> {
+  const db = supabase();
+  const [s, w] = await Promise.all([
+    db.from("workout_sessions").select("*").eq("id", sessionId).maybeSingle(),
+    db.from("workout_sets").select("*, exercise:exercises(name)").eq("session_id", sessionId),
+  ]);
+  if (s.error || w.error) throw new Error((s.error ?? w.error)!.message);
+  if (!s.data) throw new Error("Sesión no encontrada.");
+  const session = s.data as WorkoutSession;
+  const rows = (w.data as Record<string, unknown>[]).map((r) => ({
+    ...normSet(r),
+    name: String((r.exercise as { name?: string } | null)?.name ?? "Ejercicio"),
+  }));
+  const exerciseIds = [...new Set(rows.map((r) => r.exercise_id))];
+  const ctx = await fetchRecordContextFromServer(session, exerciseIds);
+  return buildSummary({
+    session,
+    sets: rows,
+    exerciseNames: Object.fromEntries(rows.map((r) => [r.exercise_id, r.name])),
+    bests: ctx.bests,
+    previous: ctx.previous,
+  });
+}
+
+/** Igual que fetchRecordContext pero solo del servidor y sin tocar las copias locales. */
+async function fetchRecordContextFromServer(session: WorkoutSession, exerciseIds: string[]): Promise<RecordContext> {
+  const db = supabase();
+  const [b, p] = await Promise.all([
+    db.rpc("exercise_bests", { p_exercise_ids: exerciseIds, p_session_id: session.id }),
+    session.routine_id
+      ? db.rpc("previous_session_totals", { p_routine_id: session.routine_id, p_session_id: session.id })
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const bests: Record<string, Best> = {};
+  if (!b.error) {
+    for (const row of (b.data ?? []) as Record<string, unknown>[]) {
+      bests[String(row.exercise_id)] = {
+        max_weight: numOrNull(row.max_weight),
+        max_e1rm: numOrNull(row.max_e1rm),
+        finished_sessions: num(row.finished_sessions),
+      };
+    }
+  }
+  const row = !p.error ? ((p.data ?? []) as Record<string, unknown>[])[0] : undefined;
+  return {
+    bests,
+    previous: row
+      ? { session_id: String(row.session_id), performed_on: String(row.performed_on), sets: num(row.sets), volume: num(row.volume) }
+      : null,
+  };
 }

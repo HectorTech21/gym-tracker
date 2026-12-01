@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, Card, ErrorBox, PageHeader, Spinner } from "@/components/ui";
 import { SyncStatus } from "@/components/SyncStatus";
-import { fetchRoutines, finishSession, startSession, useActiveSession } from "@/lib/data";
+import { cachedDisplayName, fetchRoutines, fetchSettings, finishSession, startSession, useActiveSession } from "@/lib/data";
+import { greeting } from "@/lib/greeting";
+import { quoteOfDay } from "@/lib/quotes";
 import { WEEKDAY_NAMES, WEEKDAY_SHORT, fmtDay, isoWeekday, localDateISO } from "@/lib/format";
 import type { Routine } from "@/lib/types";
 
@@ -16,6 +18,8 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState<number | null>(null);
   const [todayISO, setTodayISO] = useState<string | null>(null);
+  // Saludo y frase: dependen de la hora del móvil, así que se calculan al montar.
+  const [hello, setHello] = useState<{ text: string; quote: string } | null>(null);
 
   const load = () =>
     fetchRoutines()
@@ -28,6 +32,12 @@ export default function HomePage() {
   useEffect(() => {
     setToday(isoWeekday());
     setTodayISO(localDateISO());
+    const now = new Date();
+    const quote = quoteOfDay(now);
+    setHello({ text: greeting(now, cachedDisplayName()), quote });
+    fetchSettings()
+      .then((s) => setHello({ text: greeting(new Date(), s.display_name), quote }))
+      .catch(() => {});
     void load();
   }, []);
 
@@ -50,8 +60,17 @@ export default function HomePage() {
 
   return (
     <>
-      <PageHeader title={today ? `Hoy, ${WEEKDAY_NAMES[today - 1]}` : "Hoy"} right={<SyncStatus />} />
+      <PageHeader title={hello?.text ?? "Hola"} right={<SyncStatus />}>
+        {today && <div className="text-sm text-muted">Hoy, {WEEKDAY_NAMES[today - 1]}</div>}
+      </PageHeader>
       <div className="space-y-4 px-4">
+        {hello && (
+          <p className="rounded-2xl border border-line bg-surface px-4 py-3 text-base font-medium leading-snug text-ink/90">
+            <span className="mr-1 text-accent">“</span>
+            {hello.quote}
+            <span className="ml-0.5 text-accent">”</span>
+          </p>
+        )}
         {active && stale && (
           <Card className="border-drop/40 bg-drop/10">
             <div className="text-sm text-drop">Entreno sin terminar · {fmtDay(active.performed_on)}</div>
