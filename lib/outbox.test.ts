@@ -37,6 +37,7 @@ vi.mock("./supabase/client", () => ({
         upsert: (row: unknown) => done("upsert", row),
         update: (values: unknown) => ({ eq: () => done("update", values) }),
         delete: () => ({ eq: (_c: string, id: string) => done("delete", id) }),
+        select: () => ({ in: (_c: string, ids: unknown) => done("select", ids) }),
       };
     },
   }),

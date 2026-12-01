@@ -342,10 +342,9 @@ export async function fetchSessionSets(sessionId: string): Promise<WorkoutSet[]>
   return overlay("workout_sets", rows, (r) => r.session_id === sessionId).map((r) => normSet(r as never));
 }
 
+/** Guarda una serie. Lleva created_at del móvil: si algún día hay que recuperarla, se sabe la hora. */
 export function saveSet(set: WorkoutSet) {
-  const { created_at: _ignored, ...row } = set;
-  void _ignored;
-  enqueue({ kind: "upsert", table: "workout_sets", row: { ...row } });
+  enqueue({ kind: "upsert", table: "workout_sets", row: { ...set } });
 }
 
 export function deleteSet(id: string) {

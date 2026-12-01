@@ -138,6 +138,7 @@ export default function WorkoutPage() {
           reps: draft.reps,
           rir: draft.rir,
           is_per_side: item.exercise.load_type === "per_side",
+          created_at: new Date().toISOString(),
         };
     saveSet(set);
     setSets((prev) => (existing ? prev.map((s) => (s.id === set.id ? set : s)) : [...prev, set]));

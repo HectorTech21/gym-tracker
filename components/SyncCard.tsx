@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card } from "@/components/ui";
-import { describeOp, discardFailed, discardPending, flush, retryFailed, useOutbox } from "@/lib/outbox";
+import { describeOp, discardFailed, discardPending, flush, retryFailed, sessionIdOf, useOutbox } from "@/lib/outbox";
 
 /** Estado de la cola de sincronización, con detalle de errores y acciones manuales. */
 export function SyncCard() {
@@ -60,21 +60,27 @@ export function SyncCard() {
           <p className="font-semibold text-danger">
             {failed.length} cambio{failed.length === 1 ? "" : "s"} rechazado{failed.length === 1 ? "" : "s"} por el servidor
           </p>
-          <p className="text-xs text-muted">No se reintentan solos porque el error no es de conexión.</p>
+          <p className="text-xs text-muted">
+            No se reintentan solos porque el error no es de conexión. Las series rechazadas porque faltaba su entreno
+            (23503) vuelven solas en cuanto ese entreno se sube; también puedes pulsar &quot;Reintentar rechazados&quot;.
+          </p>
           <ul className="space-y-2">
             {failed.map((f) => (
               <li key={f.op.opId} className="rounded-xl bg-bg p-2">
                 <div className="font-semibold">{describeOp(f.op)}</div>
+                {sessionIdOf(f.op) && (
+                  <div className="break-all font-mono text-[11px] text-muted">session_id: {sessionIdOf(f.op)}</div>
+                )}
                 <div className="break-words text-xs text-danger">{f.error}</div>
               </li>
             ))}
           </ul>
           <div className="flex gap-2">
-            <Button size="sm" className="flex-1" disabled={syncing} onClick={() => retryFailed()}>
-              Reintentar
+            <Button size="sm" variant="primary" className="flex-1" disabled={syncing} onClick={() => retryFailed()}>
+              Reintentar rechazados
             </Button>
             <Button size="sm" variant="danger" className="flex-1" onClick={onDiscardFailed}>
-              Descartar fallidos
+              Descartar rechazados
             </Button>
           </div>
         </div>
@@ -90,6 +96,7 @@ export function SyncCard() {
               {pending.map((op) => (
                 <li key={op.opId}>
                   {describeOp(op)}
+                  {sessionIdOf(op) && <span className="font-mono"> · {sessionIdOf(op)!.slice(0, 8)}</span>}
                   {op.attempts ? ` · ${op.attempts} intento${op.attempts === 1 ? "" : "s"}` : ""}
                 </li>
               ))}
