@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Card, ErrorBox, PageHeader, Spinner } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, PageHeader, Sheet, Spinner, inputClass } from "@/components/ui";
 import { SetSheet } from "@/components/workout/SetSheet";
 import { supabase } from "@/lib/supabase/client";
 import { flush } from "@/lib/outbox";
 import { capFirst, fmtHours, fmtKg, fmtLongDay } from "@/lib/format";
+import { defaultFinishTimes, finishTimesToISO } from "@/lib/sessionTimes";
 import { clearSummary, discardActiveSession, normExercise, normSet, resumeSession, useActiveSession } from "@/lib/data";
 import type { Exercise, WorkoutSession, WorkoutSet } from "@/lib/types";
 
@@ -26,6 +27,8 @@ export default function SessionDetailPage() {
   const [sets, setSets] = useState<SetWithExercise[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<SetWithExercise | null>(null);
+  // "Marcar como terminado" (sesiones sin ended_at): horas elegidas en la hoja.
+  const [finishing, setFinishing] = useState<{ start: string; end: string; error: string | null; saving: boolean } | null>(null);
   const isActive = useActiveSession()?.id === id;
 
   const load = useCallback(async () => {
@@ -100,6 +103,25 @@ export default function SessionDetailPage() {
     router.replace("/historial");
   }
 
+  function openFinish() {
+    if (!session || !sets) return;
+    const times = defaultFinishTimes(session, sets.map((s) => s.created_at ?? "").filter(Boolean));
+    setFinishing({ ...times, error: null, saving: false });
+  }
+
+  /** Pone started_at y ended_at: la sesión pasa a contar para récords y comparaciones. */
+  async function saveFinish() {
+    if (!session || !finishing) return;
+    const r = finishTimesToISO(session.performed_on, finishing.start, finishing.end);
+    if ("error" in r) return setFinishing({ ...finishing, error: r.error });
+    setFinishing({ ...finishing, saving: true, error: null });
+    const { error } = await supabase().from("workout_sessions").update(r).eq("id", id);
+    if (error) return setFinishing({ ...finishing, saving: false, error: `No se pudo guardar: ${error.message}` });
+    setSession({ ...session, ...r });
+    clearSummary(id);
+    setFinishing(null);
+  }
+
   function reopen() {
     if (!session) return;
     clearSummary(id);
@@ -132,6 +154,17 @@ export default function SessionDetailPage() {
                 Continuar entreno
               </Button>
             </Link>
+          )}
+
+          {!isActive && !session.ended_at && workCount > 0 && (
+            <div className="rounded-2xl border border-drop/40 bg-drop/10 p-3 text-sm">
+              <p className="text-drop">
+                Esta sesión no está marcada como terminada: no cuenta para récords ni comparaciones.
+              </p>
+              <Button className="mt-2 w-full" onClick={openFinish}>
+                Marcar como terminado
+              </Button>
+            </div>
           )}
 
           {/* También sin ended_at (p. ej. sesiones recuperadas de la cola), si tiene series. */}
@@ -198,6 +231,37 @@ export default function SessionDetailPage() {
           onDelete={removeSet}
         />
       )}
+      <Sheet open={Boolean(finishing)} onClose={() => setFinishing(null)} title="Marcar como terminado">
+        {finishing && session && (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              {capFirst(fmtLongDay(session.performed_on))}. Pon a qué hora empezaste y terminaste.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Inicio">
+                <input
+                  type="time"
+                  className={`${inputClass} tabular text-center text-lg`}
+                  value={finishing.start}
+                  onChange={(e) => setFinishing({ ...finishing, start: e.target.value, error: null })}
+                />
+              </Field>
+              <Field label="Fin">
+                <input
+                  type="time"
+                  className={`${inputClass} tabular text-center text-lg`}
+                  value={finishing.end}
+                  onChange={(e) => setFinishing({ ...finishing, end: e.target.value, error: null })}
+                />
+              </Field>
+            </div>
+            {finishing.error && <p className="text-sm text-danger">{finishing.error}</p>}
+            <Button variant="primary" size="lg" className="w-full" disabled={finishing.saving} onClick={saveFinish}>
+              {finishing.saving ? "Guardando…" : "Guardar y marcar como terminado"}
+            </Button>
+          </div>
+        )}
+      </Sheet>
     </>
   );
 }

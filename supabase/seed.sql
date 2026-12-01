@@ -33,17 +33,17 @@ begin
   for ex in select * from jsonb_array_elements($j$[
     ["press_inclinado", "Press inclinado en máquina de discos", "pecho", "compound", "per_side", 2.5, [[10,12],[6,8],[4,6]], null],
     ["press_plano", "Press banca plano en máquina de discos", "pecho", "compound", "per_side", 2.5, [[10,12],[6,8],[4,6]], null],
-    ["aperturas", "Aperturas en máquina", "pecho", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
+    ["aperturas", "Aperturas en máquina", "pecho", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
     ["jalon", "Jalón al pecho agarre abierto", "dorsal", "compound", "total", 7, [[10,12],[6,8],[4,6]], "Salto de la pila: 52 → 59 → 66"],
     ["remo_bajo", "Remo bajo en polea agarre cerrado", "dorsal", "compound", "total", 7, [[10,12],[6,8],[4,6]], "Salto de la pila: 52 → 59 → 66"],
-    ["remo_t", "Remo T con codos abiertos", "espalda_alta", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
+    ["remo_t", "Remo T con codos abiertos", "espalda_alta", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
     ["face_pull", "Face pull o pájaros en contractora", "deltoides_posterior", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
     ["laterales", "Elevaciones laterales en máquina", "deltoides_lateral", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
-    ["katana", "Extensión de tríceps unilateral tras nuca en polea (katana)", "triceps", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
-    ["ext_triceps", "Extensión de tríceps unilateral en polea", "triceps", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
-    ["curl_inclinado", "Curl inclinado con mancuernas o curl bayesiano en polea", "biceps", "isolation", "total", 2, [[12,15],[10,12],[8,10]], null],
-    ["curl_predicador", "Curl predicador en máquina", "biceps", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
-    ["curl_martillo", "Curl martillo en polea baja con cuerda", "braquial", "isolation", "total", 2.5, [[12,15],[10,12],[8,10]], null],
+    ["katana", "Extensión de tríceps unilateral tras nuca en polea (katana)", "triceps", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
+    ["ext_triceps", "Extensión de tríceps unilateral en polea", "triceps", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
+    ["curl_inclinado", "Curl inclinado con mancuernas o curl bayesiano en polea", "biceps", "isolation", "total", 2, [[10,12],[8,10],[6,8]], null],
+    ["curl_predicador", "Curl predicador en máquina", "biceps", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
+    ["curl_martillo", "Curl martillo en polea baja con cuerda", "braquial", "isolation", "total", 2.5, [[10,12],[8,10],[6,8]], null],
     ["press_militar", "Press militar en máquina de discos", "deltoides_anterior", "compound", "per_side", 2.5, [[10,12],[6,8],[4,6]], null]
   ]$j$::jsonb)
   loop

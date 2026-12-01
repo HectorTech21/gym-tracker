@@ -80,3 +80,16 @@ Todas se cambian fácilmente. Si alguna no te encaja, dímelo.
   - Se compara con la sesión **terminada** anterior de la misma rutina.
 - **Si el SQL 0003 aún no está en Supabase:** el entreno funciona igual, pero sin récords ni comparación hasta ejecutarlo. Guardar Ajustes fallaría porque falta la columna del nombre.
 
+## Rangos de aislamiento y "Marcar como terminado" (migración 0004)
+- **Rangos:** katana, extensión de tríceps en polea, curl inclinado/bayesiano, curl predicador, curl martillo, aperturas en máquina y remo T pasan a S1 10–12, S2 8–10, S3 6–8.
+  - Las elevaciones laterales siguen en 12–15 / 10–12 / 8–10, y los básicos no cambian.
+  - **Face pull / pájaros** no estaba en la lista: se queda en 12–15 / 10–12 / 8–10.
+  - Un ejercicio de aislamiento nuevo creado en la app sigue empezando con 12–15 / 10–12 / 8–10; se cambia en su ficha.
+- **Marcar como terminado** (detalle de una sesión sin `ended_at` y con series):
+  - Pide la hora de inicio y la de fin, sobre la fecha del entreno y en hora local.
+  - Por defecto: el inicio es el guardado si es de ese día (si no, 18:00), y el fin es la hora de la última serie si es de ese día y al menos 10 min después (si no, inicio + 75 min).
+  - Valida que el fin sea posterior al inicio y que no pase de 5 h.
+  - Guarda `started_at` y `ended_at`, así que la sesión pasa a contar para récords y comparaciones.
+  - El resumen guardado se recalcula.
+- **Calendario/racha:** esa función todavía no existe en la app. Cuando se haga, se basará en sesiones terminadas, así que estas también contarán.
+
